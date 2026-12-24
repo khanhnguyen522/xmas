@@ -1,0 +1,973 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Có thư cho chị nè 🎄</title>
+    <meta
+      name="claude:search"
+      content="Sáu thiệp Giáng Sinh tương tác cho điện thoại: chòm sao cực quang, quả cầu tuyết, cửa sổ phủ sương, đèn trời, hộp quà và cây thông thắp đèn. Chạm, vuốt hoặc giữ để mở lời chúc."
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Dancing+Script:wght@700&family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=Quicksand:wght@500;700&display=swap&subset=vietnamese"
+      rel="stylesheet"
+    />
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+        overflow: hidden;
+        background: #000;
+        color: #fff;
+        font-family: "Cormorant Garamond", serif;
+        text-align: center;
+        -webkit-tap-highlight-color: transparent;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+      }
+      header {
+        position: fixed;
+        top: 5vh;
+        left: 0;
+        right: 0;
+        padding: 0 18px;
+        pointer-events: none;
+        text-shadow: 0 2px 18px #000a;
+      }
+      h1 {
+        font:
+          400 52px/1.15 "Great Vibes",
+          cursive;
+        color: var(--a);
+      }
+      #hint {
+        font:
+          italic 500 19px "Cormorant Garamond",
+          serif;
+        margin-top: 4px;
+      }
+      #card {
+        position: fixed;
+        left: 50%;
+        bottom: 6vh;
+        width: min(360px, 90vw);
+        padding: 26px 24px 20px;
+        border-radius: 22px;
+        background: var(--paper);
+        color: var(--ink);
+        border: 1px solid var(--a);
+        box-shadow:
+          0 0 0 5px var(--paper),
+          0 24px 70px #000b;
+        transform: translate(-50%, 140%);
+        visibility: hidden;
+        transition:
+          transform 1.1s cubic-bezier(0.2, 0.9, 0.25, 1.1),
+          visibility 1.1s;
+      }
+      #card.on {
+        transform: translate(-50%, 0);
+        visibility: visible;
+      }
+      #card h2 {
+        font:
+          400 36px "Great Vibes",
+          cursive;
+      }
+      #card p {
+        font-size: 20px;
+        line-height: 1.45;
+        margin: 10px 0 16px;
+      }
+      #card button {
+        font:
+          700 14px "Quicksand",
+          sans-serif;
+        background: none;
+        border: 1px solid currentColor;
+        color: inherit;
+        border-radius: 30px;
+        padding: 9px 22px;
+        cursor: pointer;
+      }
+      #dots {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 8px;
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+      }
+      #dots a {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        background: #fff3;
+        color: #fff;
+        font: 700 13px/26px sans-serif;
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas
+      id="c"
+      role="button"
+      tabindex="0"
+      aria-label="Thiệp tương tác"
+    ></canvas>
+    <header>
+      <h1 id="title"></h1>
+      <p id="hint" aria-live="polite"></p>
+    </header>
+    <div id="card">
+      <h2 id="to"></h2>
+      <p id="wish"></p>
+      <button id="again">Xem lại</button>
+    </div>
+    <nav id="dots" aria-label="Xem thử các mẫu"></nav>
+    <script>
+      /* SỬA TÊN VÀ LỜI CHÚC Ở ĐÂY. Giữ nguyên mã bên trái vì QR đã in theo mã đó. */
+      const PEOPLE = {
+        k7q2mx: [
+          "Meagan",
+          "Cảm ơn chị đã giúp em nhiều nha. Giáng Sinh vui vẻ, năm mới bớt việc, nhiều tiền!",
+        ],
+        p4n8vd: [
+          "Hai",
+          "Giáng Sinh vui nha chị! Năm mới khoẻ re, cười nhiều vô.",
+        ],
+        w9c3rt: ["Ba", "Chúc chị nghỉ lễ thật đã, ăn ngon ngủ đủ nha."],
+        f2h6zk: ["Tư", "Năm mới làm gì cũng suôn sẻ nha chị. Merry Christmas!"],
+        m5j1qs: [
+          "Năm",
+          "Giáng Sinh vui nha chị. Năm sau hên hơn năm nay nhiều nhiều!",
+        ],
+        b8x4ln: [
+          "Sáu",
+          "Merry Christmas chị! Năm mới vui, khoẻ, đỡ stress nha.",
+        ],
+      };
+
+      const $ = (i) => document.getElementById(i),
+        c = $("c"),
+        x = c.getContext("2d"),
+        TAU = Math.PI * 2;
+      const R = (a = 1, b = 0) => b + Math.random() * (a - b);
+      let W,
+        H,
+        S,
+        done = false,
+        t = 0,
+        doneAt = 0,
+        sparks = [],
+        ac;
+      function glow(px, py, r, col, a = 1) {
+        const g = x.createRadialGradient(px, py, 0, px, py, r);
+        g.addColorStop(0, col);
+        g.addColorStop(1, "transparent");
+        x.globalAlpha = a;
+        x.fillStyle = g;
+        x.fillRect(px - r, py - r, r * 2, r * 2);
+        x.globalAlpha = 1;
+      }
+      function dot(px, py, r, col, a = 1) {
+        x.globalAlpha = Math.max(0, Math.min(1, a));
+        x.fillStyle = col;
+        x.beginPath();
+        x.arc(px, py, Math.max(r, 0), 0, TAU);
+        x.fill();
+        x.globalAlpha = 1;
+      }
+      function sky(...s) {
+        const g = x.createLinearGradient(0, 0, 0, H);
+        s.forEach((q, i) => g.addColorStop(i / (s.length - 1), q));
+        x.fillStyle = g;
+        x.fillRect(0, 0, W, H);
+      }
+      function pine(px, by, h, col) {
+        x.fillStyle = col;
+        x.beginPath();
+        x.moveTo(px, by - h);
+        for (let i = 1; i <= 4; i++) {
+          x.lineTo(px + h * 0.09 * i, by - h + h * 0.23 * i);
+          x.lineTo(px + h * 0.04 * i, by - h + h * 0.23 * i);
+        }
+        for (let i = 4; i >= 1; i--) {
+          x.lineTo(px - h * 0.04 * i, by - h + h * 0.23 * i);
+          x.lineTo(px - h * 0.09 * i, by - h + h * 0.23 * i);
+        }
+        x.fill();
+      }
+      const flakes = Array.from({ length: 110 }, () => ({
+        x: R(),
+        y: R(),
+        r: R(2.4, 0.5),
+        v: R(0.0016, 0.0004),
+      }));
+      function snow(a = 0.8) {
+        for (const f of flakes) {
+          f.y = (f.y + f.v) % 1;
+          dot(
+            f.x * W + Math.sin(t / 60 + f.r * 7) * 10,
+            f.y * H,
+            f.r,
+            "#fff",
+            a,
+          );
+        }
+      }
+      function burst(px, py, cols, n = 80, v = 4) {
+        for (let i = 0; i < n; i++) {
+          const a = R(TAU),
+            s = R(v, 0.4);
+          sparks.push({
+            x: px,
+            y: py,
+            vx: Math.cos(a) * s,
+            vy: Math.sin(a) * s,
+            l: 1,
+            c: cols[i % cols.length],
+            r: R(3, 1.2),
+          });
+        }
+      }
+      function drawSparks() {
+        for (const q of sparks) {
+          q.x += q.vx;
+          q.y += q.vy;
+          q.vy += 0.035;
+          q.vx *= 0.985;
+          q.l -= 0.012;
+          dot(q.x, q.y, q.r, q.c, q.l);
+        }
+        sparks = sparks.filter((q) => q.l > 0);
+      }
+      function bell(f, d = 0, v = 0.11) {
+        if (!ac) return;
+        const o = ac.createOscillator(),
+          g = ac.createGain(),
+          at = ac.currentTime + d;
+        o.frequency.value = f;
+        g.gain.setValueAtTime(v, at);
+        g.gain.exponentialRampToValueAtTime(0.001, at + 1.2);
+        o.connect(g).connect(ac.destination);
+        o.start(at);
+        o.stop(at + 1.3);
+      }
+      function jingle() {
+        [659, 659, 659, 659, 659, 659, 659, 784, 523, 587, 659].forEach(
+          (f, i) =>
+            bell(f, [0, 0.3, 0.6, 1.2, 1.5, 1.8, 2.4, 2.7, 3, 3.45, 3.6][i]),
+        );
+      }
+      function finish() {
+        if (done) return;
+        done = true;
+        doneAt = t;
+        $("hint").textContent = "";
+        jingle();
+        setTimeout(() => done && $("card").classList.add("on"), 1600);
+      }
+
+      /* 1. CỰC QUANG: chạm các ngôi sao để vẽ chòm sao cây thông */
+      const aurora = {
+        a: "#9fffe0",
+        paper: "#0c1f33ee",
+        ink: "#e6fff7",
+        hint: "Bấm mấy ngôi sao đang nháy nha",
+        init() {
+          this.n = 0;
+          this.st = Array.from({ length: 150 }, () => [
+            R(),
+            R(0.75),
+            R(1.4, 0.3),
+          ]);
+          this.p = [
+            [0.5, 0.22],
+            [0.37, 0.31],
+            [0.44, 0.31],
+            [0.28, 0.41],
+            [0.4, 0.41],
+            [0.2, 0.51],
+            [0.8, 0.51],
+            [0.6, 0.41],
+            [0.72, 0.41],
+            [0.56, 0.31],
+            [0.63, 0.31],
+          ];
+        },
+        draw() {
+          sky("#020618", "#07223a", "#0d3b47");
+          for (const s of this.st)
+            dot(
+              s[0] * W,
+              s[1] * H,
+              s[2],
+              "#fff",
+              0.4 + 0.5 * Math.sin(t / 30 + s[0] * 40),
+            );
+          x.globalCompositeOperation = "lighter";
+          ["#2dffb0", "#35b6ff", "#b06cff"].forEach((col, k) => {
+            for (let i = 0; i <= 40; i++) {
+              const u = i / 40,
+                y =
+                  H * (0.2 + k * 0.07) +
+                  Math.sin(u * 6 + t / 90 + k * 2) * H * 0.05;
+              const g = x.createLinearGradient(
+                0,
+                y - H * 0.14,
+                0,
+                y + H * 0.08,
+              );
+              g.addColorStop(0, "transparent");
+              g.addColorStop(0.65, col);
+              g.addColorStop(1, "transparent");
+              x.globalAlpha =
+                (done ? 0.2 : 0.08) *
+                (0.6 + 0.4 * Math.sin(u * 17 + t / 40 + k));
+              x.fillStyle = g;
+              x.fillRect(u * W - W / 70, y - H * 0.14, W / 34, H * 0.22);
+            }
+          });
+          x.globalAlpha = 1;
+          x.globalCompositeOperation = "source-over";
+          const P = this.p.map((q) => [q[0] * W, q[1] * H]);
+          x.strokeStyle = "#dffff4";
+          x.lineWidth = 1.5;
+          x.shadowColor = "#7fffd4";
+          x.shadowBlur = 12;
+          x.beginPath();
+          for (let i = 0; i < this.n; i++)
+            i ? x.lineTo(...P[i]) : x.moveTo(...P[i]);
+          if (done) x.closePath();
+          x.stroke();
+          x.shadowBlur = 0;
+          P.forEach((q, i) => {
+            const nx = i === this.n;
+            glow(
+              ...q,
+              nx ? 34 + 8 * Math.sin(t / 8) : i < this.n ? 22 : 10,
+              "#bfffe9",
+              nx ? 0.9 : 0.6,
+            );
+            dot(...q, 3, "#fff");
+          });
+          for (let i = 0; i < 9; i++)
+            pine((i * W) / 8, H + 12, H * (0.13 + 0.05 * (i % 3)), "#021013");
+          snow(0.5);
+          if (done && t % 70 == 0)
+            burst(R(W), R(H * 0.4, H * 0.1), ["#9fffe0", "#fff"], 40, 3);
+        },
+        down(px, py) {
+          const q = this.p[this.n];
+          if (!q) return;
+          if (Math.hypot(px - q[0] * W, py - q[1] * H) < 60) {
+            burst(px, py, ["#bfffe9", "#fff"], 20, 2);
+            bell(523 * Math.pow(2, this.n / 12));
+            if (++this.n === this.p.length) finish();
+          }
+        },
+      };
+
+      /* 2. QUẢ CẦU TUYẾT: vuốt qua lại để lắc */
+      const globe = {
+        a: "#cfe6ff",
+        paper: "#f4f8ff",
+        ink: "#14305c",
+        hint: "Vuốt qua vuốt lại để lắc nha",
+        init() {
+          this.e = 0;
+          this.sh = 0;
+          this.f = Array.from({ length: 260 }, () => ({
+            a: R(TAU),
+            d: Math.sqrt(R()),
+            y: 0,
+            vx: 0,
+            vy: 0,
+            x: 0,
+            in: false,
+          }));
+        },
+        draw() {
+          sky("#0a1440", "#22336e", "#4a4f8f");
+          snow(0.25);
+          const r = Math.min(W * 0.42, H * 0.24),
+            cx = W / 2 + Math.sin(t * 1.3) * this.sh,
+            cy = H * (done ? 0.38 : 0.5);
+          this.sh *= 0.92;
+          glow(cx, cy, r * 1.9, "#8fb4ff", 0.4);
+          x.save();
+          x.beginPath();
+          x.arc(cx, cy, r, 0, TAU);
+          x.clip();
+          const g = x.createLinearGradient(0, cy - r, 0, cy + r);
+          g.addColorStop(0, "#10245a");
+          g.addColorStop(1, "#6e86c8");
+          x.fillStyle = g;
+          x.fillRect(cx - r, cy - r, r * 2, r * 2);
+          dot(cx + r * 0.45, cy - r * 0.5, r * 0.13, "#fff3c4");
+          glow(cx + r * 0.45, cy - r * 0.5, r * 0.4, "#fff3c4", 0.5);
+          pine(cx - r * 0.55, cy + r * 0.55, r * 0.95, "#0f3b3a");
+          pine(cx - r * 0.25, cy + r * 0.55, r * 0.6, "#165047");
+          pine(cx + r * 0.62, cy + r * 0.55, r * 0.75, "#0f3b3a");
+          x.fillStyle = "#a8433f";
+          x.fillRect(cx - r * 0.1, cy + r * 0.2, r * 0.55, r * 0.38);
+          x.fillStyle = "#fff";
+          x.beginPath();
+          x.moveTo(cx - r * 0.18, cy + r * 0.22);
+          x.lineTo(cx + r * 0.175, cy - r * 0.08);
+          x.lineTo(cx + r * 0.53, cy + r * 0.22);
+          x.fill();
+          glow(cx + r * 0.17, cy + r * 0.38, r * 0.45, "#ffc45e", 0.7);
+          x.fillStyle = "#ffd978";
+          x.fillRect(cx + r * 0.1, cy + r * 0.32, r * 0.14, r * 0.14);
+          x.fillStyle = "#eef4ff";
+          x.beginPath();
+          x.ellipse(cx, cy + r * 0.95, r * 1.3, r * 0.45, 0, 0, TAU);
+          x.fill();
+          for (const f of this.f) {
+            if (!f.in) {
+              f.x = Math.cos(f.a) * f.d;
+              f.y = Math.sin(f.a) * f.d;
+              f.in = true;
+            }
+            f.vx *= 0.95;
+            f.vy *= 0.95;
+            f.x += f.vx + Math.sin(t / 40 + f.a) * 0.0008;
+            f.y += f.vy + 0.0022 + f.d * 0.0018;
+            if (f.y > 0.66) {
+              f.y = -R(0.95, 0.6);
+              f.x = R(0.6, -0.6);
+            }
+            const m = Math.hypot(f.x, f.y);
+            if (m > 0.98) {
+              f.x *= 0.98 / m;
+              f.y *= 0.98 / m;
+              f.vx *= -0.5;
+              f.vy *= -0.5;
+            }
+            dot(cx + f.x * r, cy + f.y * r, 1.2 + f.d * 1.4, "#fff", 0.9);
+          }
+          x.restore();
+          x.strokeStyle = "#ffffff88";
+          x.lineWidth = 3;
+          x.beginPath();
+          x.arc(cx, cy, r, 0, TAU);
+          x.stroke();
+          x.lineWidth = 7;
+          x.lineCap = "round";
+          x.beginPath();
+          x.arc(cx, cy, r * 0.86, 3.6, 4.4);
+          x.stroke();
+          const b = x.createLinearGradient(cx - r, 0, cx + r, 0);
+          b.addColorStop(0, "#6b4a12");
+          b.addColorStop(0.45, "#f5d78a");
+          b.addColorStop(1, "#6b4a12");
+          x.fillStyle = b;
+          x.beginPath();
+          x.moveTo(cx - r * 0.7, cy + r * 0.7);
+          x.lineTo(cx + r * 0.7, cy + r * 0.7);
+          x.lineTo(cx + r * 0.9, cy + r * 1.2);
+          x.lineTo(cx - r * 0.9, cy + r * 1.2);
+          x.fill();
+        },
+        down() {
+          this.shake(30);
+        },
+        move(px, py, dx, dy) {
+          this.shake(Math.hypot(dx, dy));
+        },
+        shake(d) {
+          this.sh = Math.min(this.sh + d * 0.15, 14);
+          for (const f of this.f) {
+            f.vx += (R(0.004, -0.004) * Math.min(d, 30)) / 6;
+            f.vy += (R(0.002, -0.006) * Math.min(d, 30)) / 6;
+          }
+          this.e += d;
+          if (this.e % 220 < d) bell(R(1500, 900), 0, 0.05);
+          if (this.e > 1800) finish();
+        },
+      };
+
+      /* 3. CỬA SỔ PHỦ SƯƠNG: lau để thấy ánh đèn ấm */
+      const frost = {
+        a: "#ffd9a0",
+        paper: "#fbefdc",
+        ink: "#6e1524",
+        hint: "Lấy tay chùi kính đi chị",
+        init() {
+          this.d = 0;
+          this.fade = 1;
+          this.b = Array.from({ length: 45 }, () => [
+            R(),
+            R(),
+            R(46, 10),
+            ["#ffb347", "#ff6b4a", "#ffe08a", "#d94a6a"][R(4) | 0],
+          ]);
+          const f = (this.f = document.createElement("canvas"));
+          f.width = W;
+          f.height = H;
+          const g = (this.g = f.getContext("2d"));
+          const l = g.createLinearGradient(0, 0, W, H);
+          l.addColorStop(0, "#cfdde8");
+          l.addColorStop(0.5, "#8fa8bd");
+          l.addColorStop(1, "#c3d3e0");
+          g.fillStyle = l;
+          g.fillRect(0, 0, W, H);
+          for (let i = 0; i < 5000; i++) {
+            g.fillStyle = `rgba(255,255,255,${R(0.6)})`;
+            g.fillRect(R(W), R(H), R(3, 1), R(3, 1));
+          }
+        },
+        draw() {
+          sky("#1d0710", "#4a1420", "#7a2a1c");
+          for (const b of this.b)
+            glow(
+              b[0] * W,
+              b[1] * H + Math.sin(t / 60 + b[2]) * 8,
+              b[2] * 1.6,
+              b[3],
+              0.55 + 0.3 * Math.sin(t / 35 + b[2]),
+            );
+          const by = H * 0.66;
+          pine(W / 2, by, H * 0.4, "#0d2a1f");
+          for (let i = 0; i < 42; i++) {
+            const u = i / 42,
+              px = W / 2 + Math.sin(u * 26) * H * 0.13 * u,
+              py = by - H * 0.4 + u * H * 0.34 + 10;
+            glow(
+              px,
+              py,
+              11,
+              ["#ffe08a", "#ff7a6b", "#9fd8ff"][i % 3],
+              0.6 + 0.4 * Math.sin(t / 14 + i),
+            );
+            dot(px, py, 2.2, "#fff");
+          }
+          glow(W / 2, by - H * 0.4, 40, "#ffe08a");
+          if (done) this.fade = Math.max(0, this.fade - 0.015);
+          x.globalAlpha = this.fade;
+          x.drawImage(this.f, 0, 0);
+          x.globalAlpha = 1;
+          x.strokeStyle = "#3a1c10";
+          x.lineWidth = 16;
+          x.strokeRect(8, 8, W - 16, H - 16);
+          snow(0.6);
+        },
+        down(px, py) {
+          this.move(px, py, 1, 1);
+        },
+        move(px, py, dx, dy) {
+          const g = this.g;
+          g.globalCompositeOperation = "destination-out";
+          g.lineCap = "round";
+          g.lineWidth = 74;
+          g.beginPath();
+          g.moveTo(px - dx, py - dy);
+          g.lineTo(px + 0.1, py);
+          g.stroke();
+          this.d += Math.hypot(dx, dy);
+          if (this.d > W * 7) finish();
+        },
+      };
+
+      /* 4. ĐÈN TRỜI: mỗi lần chạm thả một chiếc đèn */
+      const lantern = {
+        a: "#ffcf8a",
+        paper: "#2a1540ee",
+        ink: "#ffe9cc",
+        hint: "Bấm để thả đèn, 7 cái nha",
+        init() {
+          this.n = 0;
+          this.l = Array.from({ length: 9 }, () => ({
+            x: R(W),
+            y: R(H * 0.6),
+            s: R(9, 4),
+            v: R(0.25, 0.08),
+            o: R(9),
+          }));
+          this.st = Array.from({ length: 120 }, () => [
+            R(),
+            R(0.6),
+            R(1.2, 0.3),
+          ]);
+        },
+        one(p) {
+          const y = p.y,
+            px = p.x + Math.sin(t / 50 + p.o) * p.s,
+            s = p.s;
+          glow(px, y, s * 4, "#ff9a3c", 0.55);
+          const g = x.createLinearGradient(0, y - s * 1.4, 0, y + s);
+          g.addColorStop(0, "#c8431f");
+          g.addColorStop(1, "#ffd27a");
+          x.fillStyle = g;
+          x.beginPath();
+          x.moveTo(px - s * 0.65, y + s);
+          x.bezierCurveTo(
+            px - s * 1.5,
+            y - s * 1.8,
+            px + s * 1.5,
+            y - s * 1.8,
+            px + s * 0.65,
+            y + s,
+          );
+          x.fill();
+          dot(px, y + s * 0.8, s * 0.25, "#fff6c8");
+          if (y < H * 0.74) {
+            x.globalAlpha = 0.22;
+            x.fillStyle = "#ffb45c";
+            x.fillRect(
+              px - s * 0.5,
+              H * 0.76 + (H * 0.74 - y) * 0.25 + Math.sin(t / 9 + p.o) * 2,
+              s,
+              3,
+            );
+            x.globalAlpha = 1;
+          }
+        },
+        draw() {
+          sky("#0b0624", "#3b1656", "#a8416a", "#f08a5d");
+          for (const s of this.st)
+            dot(
+              s[0] * W,
+              s[1] * H,
+              s[2],
+              "#fff",
+              0.3 + 0.4 * Math.sin(t / 25 + s[1] * 60),
+            );
+          dot(W * 0.8, H * 0.24, 24, "#fff0d0");
+          glow(W * 0.8, H * 0.24, 90, "#ffd9b0", 0.4);
+          x.fillStyle = "#1a0b30";
+          x.beginPath();
+          x.moveTo(0, H * 0.76);
+          for (let i = 0; i <= 8; i++)
+            x.lineTo((i * W) / 8, H * (0.76 - 0.05 - (i % 2) * 0.05));
+          x.lineTo(W, H * 0.76);
+          x.fill();
+          x.fillStyle = "#1c0d38";
+          x.fillRect(0, H * 0.76, W, H * 0.24);
+          for (const p of this.l) {
+            p.y -= p.v * (done ? 2 : 1);
+            if (p.y < -60) {
+              p.y = H * 0.75;
+              p.x = R(W);
+            }
+            this.one(p);
+          }
+          if (done && t % 18 == 0)
+            this.l.push({
+              x: R(W),
+              y: H * 0.75,
+              s: R(14, 5),
+              v: R(0.9, 0.4),
+              o: R(9),
+            });
+          if (this.l.length > 60) this.l.shift();
+        },
+        down(px, py) {
+          if (this.n >= 7) return;
+          this.l.push({
+            x: px,
+            y: Math.min(py, H * 0.74),
+            s: R(22, 17),
+            v: R(1.1, 0.7),
+            o: R(9),
+          });
+          bell([523, 587, 659, 784, 880, 988, 1047][this.n]);
+          $("hint").textContent = `Còn ${6 - this.n} cái nữa`;
+          if (++this.n === 7) finish();
+        },
+      };
+
+      /* 5. HỘP QUÀ: chạm 3 lần để mở */
+      const gift = {
+        a: "#f7d98b",
+        paper: "#0e3b2cf2",
+        ink: "#fbeec8",
+        hint: "Gõ vô hộp quà 3 cái",
+        init() {
+          this.n = 0;
+          this.sh = 0;
+          this.lid = 0;
+          this.conf = [];
+        },
+        draw() {
+          sky("#03140f", "#0b3b2c", "#041a13");
+          const s = Math.min(W * 0.5, H * 0.26),
+            cx = W / 2 + Math.sin(t * 1.1) * this.sh,
+            by = H * (done ? 0.55 : 0.72),
+            top = by - s * 0.8;
+          this.sh *= 0.93;
+          x.save();
+          x.translate(W / 2, top);
+          x.globalCompositeOperation = "lighter";
+          for (let i = 0; i < 14; i++) {
+            x.rotate(TAU / 14);
+            const g = x.createRadialGradient(0, 0, 0, 0, 0, H * 0.6);
+            g.addColorStop(0, "#f7d98b");
+            g.addColorStop(1, "transparent");
+            x.globalAlpha = done ? 0.22 : 0.04 + this.n * 0.025;
+            x.fillStyle = g;
+            x.beginPath();
+            x.moveTo(0, 0);
+            x.arc(0, 0, H * 0.6, t / 300, t / 300 + 0.18);
+            x.fill();
+          }
+          x.restore();
+          snow(0.35);
+          const red = x.createLinearGradient(cx - s / 2, 0, cx + s / 2, 0);
+          red.addColorStop(0, "#7a0f1e");
+          red.addColorStop(0.45, "#c4243a");
+          red.addColorStop(1, "#6a0c19");
+          const gold = x.createLinearGradient(cx - s * 0.2, 0, cx + s * 0.2, 0);
+          gold.addColorStop(0, "#b88a2c");
+          gold.addColorStop(0.5, "#ffeaa6");
+          gold.addColorStop(1, "#a8781e");
+          x.fillStyle = red;
+          x.fillRect(cx - s / 2, top, s, s * 0.8);
+          x.fillStyle = gold;
+          x.fillRect(cx - s * 0.08, top, s * 0.16, s * 0.8);
+          if (done) {
+            this.lid += (1 - this.lid) * 0.05;
+            glow(cx, top, s, "#fff2bd", 0.9);
+          }
+          x.save();
+          x.translate(cx + this.lid * s * 0.75, top - this.lid * s * 1.1);
+          x.rotate(this.lid * 0.6);
+          x.fillStyle = red;
+          x.fillRect(-s * 0.56, -s * 0.2, s * 1.12, s * 0.22);
+          x.fillStyle = gold;
+          x.fillRect(-s * 0.09, -s * 0.2, s * 0.18, s * 0.22);
+          x.strokeStyle = gold;
+          x.lineWidth = s * 0.07;
+          x.beginPath();
+          x.ellipse(-s * 0.17, -s * 0.3, s * 0.17, s * 0.09, 0.45, 0, TAU);
+          x.stroke();
+          x.beginPath();
+          x.ellipse(s * 0.17, -s * 0.3, s * 0.17, s * 0.09, -0.45, 0, TAU);
+          x.stroke();
+          dot(0, -s * 0.22, s * 0.07, "#ffe9a0");
+          x.restore();
+          if (done && t - doneAt < 200)
+            for (let i = 0; i < 3; i++)
+              this.conf.push({
+                x: cx,
+                y: top,
+                vx: R(5, -5),
+                vy: R(-4, -11),
+                o: R(9),
+                c: ["#f7d98b", "#ff6b7d", "#8fe3c0", "#fff"][R(4) | 0],
+              });
+          for (const p of this.conf) {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += 0.15;
+            p.vx *= 0.98;
+            if (p.vy > 2) p.vy = 2;
+            x.fillStyle = p.c;
+            x.fillRect(p.x, p.y, 7 * Math.abs(Math.cos(t / 8 + p.o)) + 1, 9);
+          }
+          this.conf = this.conf.filter((p) => p.y < H + 20);
+        },
+        down() {
+          if (done) return;
+          this.n++;
+          this.sh = 10 + this.n * 5;
+          bell(400 + this.n * 180);
+          burst(
+            W / 2,
+            H * 0.72 - Math.min(W * 0.5, H * 0.26) * 0.8,
+            ["#f7d98b", "#fff"],
+            20 * this.n,
+            3,
+          );
+          if (this.n < 3) $("hint").textContent = `Còn ${3 - this.n} cái nữa`;
+          else finish();
+        },
+      };
+
+      /* 6. CÂY THÔNG: giữ tay để thắp sáng */
+      const tree = {
+        a: "#ffe7ad",
+        paper: "#f8f1e1",
+        ink: "#173d2b",
+        hint: "Đè giữ để bật đèn cây thông",
+        init() {
+          this.k = 0;
+          this.hold = false;
+          this.p = Array.from({ length: 900 }, (_, i) => {
+            const u = i / 900;
+            return {
+              u,
+              a: u * TAU * 11 + R(0.7),
+              j: R(0.14, -0.05),
+              c: ["#ffd56b", "#ffd56b", "#ff5d6c", "#7fe7c4", "#fff"][R(5) | 0],
+            };
+          });
+        },
+        draw() {
+          sky("#000005", "#07101f", "#141a2c");
+          snow(0.45);
+          if (this.hold && !done) {
+            this.k += 0.006;
+            if (t % 14 == 0) bell(400 + this.k * 900, 0, 0.05);
+            if (this.k >= 1) finish();
+          } else if (!done) this.k = Math.max(0, this.k - 0.002);
+          const h = H * (done ? 0.42 : 0.52),
+            top = H * (done ? 0.17 : 0.23),
+            cx = W / 2,
+            lit = done ? 1 : this.k;
+          x.globalCompositeOperation = "lighter";
+          for (const p of this.p) {
+            const f = 1 - p.u,
+              a = p.a + t / 110,
+              rad = p.u * h * 0.34 * (1 + p.j),
+              z = Math.sin(a),
+              px = cx + Math.cos(a) * rad,
+              py = top + p.u * h + z * rad * 0.16,
+              on = f <= lit;
+            dot(
+              px,
+              py,
+              (on ? 2.2 : 1.2) + z * 0.6,
+              on ? p.c : "#2c5a4a",
+              on ? 0.75 + 0.25 * Math.sin(t / 11 + p.a) : 0.55,
+            );
+            if (on && p.c !== "#fff" && ((p.a * 9) | 0) % 9 == 0)
+              glow(px, py, 14, p.c, 0.5);
+          }
+          x.globalCompositeOperation = "source-over";
+          if (done) {
+            glow(cx, top, 60 + 8 * Math.sin(t / 10), "#ffe7ad");
+            if (t % 35 == 0)
+              burst(
+                R(W * 0.9, W * 0.1),
+                R(H * 0.45, H * 0.08),
+                [
+                  ["#ffd56b", "#fff"],
+                  ["#ff5d6c", "#ffc2c8"],
+                  ["#7fe7c4", "#fff"],
+                ][R(3) | 0],
+              );
+          }
+          x.fillStyle = done ? "#fff3c4" : "#46566a";
+          x.beginPath();
+          for (let i = 0; i < 10; i++) {
+            const r = i % 2 ? 7 : 18,
+              a = (i * TAU) / 10 - TAU / 4;
+            x.lineTo(cx + Math.cos(a) * r, top - 12 + Math.sin(a) * r);
+          }
+          x.fill();
+          if (!done) {
+            x.strokeStyle = "#ffe7ad";
+            x.lineWidth = 4;
+            x.beginPath();
+            x.arc(cx, H * 0.87, 30, -TAU / 4, -TAU / 4 + TAU * this.k);
+            x.stroke();
+            dot(cx, H * 0.87, 22, "#ffe7ad", this.hold ? 0.8 : 0.3);
+          }
+        },
+        down() {
+          this.hold = true;
+        },
+        up() {
+          this.hold = false;
+        },
+      };
+
+      const THEMES = [aurora, globe, frost, lantern, gift, tree],
+        CODES = Object.keys(PEOPLE);
+      function start() {
+        const code = CODES.includes(location.hash.slice(1))
+            ? location.hash.slice(1)
+            : CODES[0],
+          [name, wish] = PEOPLE[code];
+        S = THEMES[CODES.indexOf(code) % 6];
+        done = false;
+        sparks = [];
+        t = 0;
+        const d = Math.min(devicePixelRatio || 1, 2);
+        W = innerWidth;
+        H = innerHeight;
+        c.width = W * d;
+        c.height = H * d;
+        x.setTransform(d, 0, 0, d, 0, 0);
+        S.init();
+        document.body.style.setProperty("--a", S.a);
+        $("card").style.setProperty("--paper", S.paper);
+        $("card").style.setProperty("--ink", S.ink);
+        $("title").textContent = "Chị " + name + " ơi";
+        $("hint").textContent = S.hint;
+        $("to").textContent = "Merry Christmas!";
+        $("wish").textContent = wish;
+        $("card").classList.remove("on");
+      }
+      let last = null;
+      function loop() {
+        t++;
+        S.draw();
+        drawSparks();
+        requestAnimationFrame(loop);
+      }
+      c.onpointerdown = (e) => {
+        try {
+          ac = ac || new AudioContext();
+          ac.resume();
+        } catch (_) {}
+        c.setPointerCapture(e.pointerId);
+        last = [e.clientX, e.clientY];
+        if (!done) S.down?.(...last);
+        else burst(...last, ["#fff", S.a], 50);
+      };
+      c.onpointermove = (e) => {
+        if (!last || done) return;
+        S.move?.(
+          e.clientX,
+          e.clientY,
+          e.clientX - last[0],
+          e.clientY - last[1],
+        );
+        last = [e.clientX, e.clientY];
+      };
+      c.onpointerup = c.onpointercancel = () => {
+        last = null;
+        S.up?.();
+      };
+      c.onkeydown = (e) => {
+        if (e.key === "Enter") finish();
+      };
+      $("again").onclick = start;
+      if (!location.hostname.endsWith("github.io"))
+        CODES.forEach((k, i) => {
+          const a = document.createElement("a");
+          a.href = "#" + k;
+          a.textContent = i + 1;
+          $("dots").append(a);
+        });
+      addEventListener("hashchange", start);
+      let w = innerWidth;
+      addEventListener("resize", () => {
+        if (innerWidth !== w) {
+          w = innerWidth;
+          start();
+        }
+      });
+      start();
+      loop();
+    </script>
+  </body>
+</html>
